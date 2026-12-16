@@ -2,6 +2,7 @@
 #include "GrafSolucio.h"
 #include "MapaSolucio.h"
 #include <limits>
+#include <cfloat>
 #include <iostream>
 #include <cmath>
 
@@ -175,52 +176,40 @@ void GrafSolucio::eliminarNode(const Coordinate& node)
 
 void GrafSolucio::camiMesCurt(const Coordinate& node1, const Coordinate& node2, stack<Coordinate>& cami)
 {
-	/*//OMPLIR
-	auto itNode1 = find(m_nodes.begin(), m_nodes.end(), node1);
-	auto itNode2 = find(m_nodes.begin(), m_nodes.end(), node2);
+    while (!cami.empty()) cami.pop();
+    const int source = inM_Nodes(node1);
+    const int destination = inM_Nodes(node2);
+    if (source < 0 || destination < 0) return;
+    if (source == destination)
+    {
+        cami.push(m_nodes[static_cast<size_t>(source)]);
+        return;
+    }
 
-	if (itNode1 != m_nodes.end() && itNode2 != m_nodes.end())
-	{
-		size_t posNode = distance(m_nodes.begin(), itNode1);
-		size_t posNode2 = distance(m_nodes.begin(), itNode2);
-		vector<size_t> anterior;
-		vector<int> vDist;
+    vector<size_t> anterior;
+    vector<double> dist;
+    dijkstraModif(static_cast<size_t>(source), static_cast<size_t>(destination), dist, anterior);
+    if (static_cast<size_t>(destination) >= dist.size() || dist[destination] == DBL_MAX) return;
 
-		dijkstraModif(posNode, posNode2, vDist, anterior);
-		size_t it = posNode2;
-		cami.push(m_nodes[posNode2]);
-
-		while (it != posNode)
-		{
-			cami.push(m_nodes[anterior[it]]);
-			it = anterior[it];
-		}
-	}*/
-	int posNode = inM_Nodes(node1);
-	int posNode2 = inM_Nodes(node2);
-
-	if (posNode >= 0 && posNode2 >= 0)
-	{
-		vector<size_t> anterior;
-		vector<double> vDist;
-
-		dijkstraModif(static_cast<size_t>(posNode), static_cast<size_t>(posNode2), vDist, anterior);
-		size_t it = posNode2;
-		cami.push(m_nodes[posNode2]);
-
-		while (it != posNode)
-		{
-			cami.push(m_nodes[anterior[it]]);
-			it = anterior[it];
-		}
-	}
+    size_t current = static_cast<size_t>(destination);
+    while (current != static_cast<size_t>(source))
+    {
+        if (current >= anterior.size() || anterior[current] == numeric_limits<size_t>::max() || anterior[current] == current)
+        {
+            while (!cami.empty()) cami.pop();
+            return;
+        }
+        cami.push(m_nodes[current]);
+        current = anterior[current];
+    }
+    cami.push(m_nodes[static_cast<size_t>(source)]);
 }
 
 size_t GrafSolucio::minDistance(const vector<double>& dist, const vector<bool>& visitat) const
 {
 	// Initialize min value, lo vamos remplazando.
 	double min = DBL_MAX;
-	size_t minIndex = -1;
+	size_t minIndex = numeric_limits<size_t>::max();
 
 	//OMPLIR
 	for (size_t i = 0; i < m_numNodes; i++)
@@ -237,28 +226,28 @@ size_t GrafSolucio::minDistance(const vector<double>& dist, const vector<bool>& 
 
 void GrafSolucio::dijkstraModif(size_t node1, size_t node2, vector<double>& dist, vector<size_t>& anterior)
 {
-	//OMPLIR
-	dist.resize(m_numNodes, DBL_MAX);
-	anterior.resize(m_numNodes, -1);
-	vector<bool> visitat(m_numNodes, false);
-	dist[node1] = 0;
-	anterior[node1] = node1;
-	size_t pos = minDistance(dist, visitat);
+    dist.assign(m_numNodes, DBL_MAX);
+    anterior.assign(m_numNodes, numeric_limits<size_t>::max());
+    if (node1 >= m_numNodes || node2 >= m_numNodes) return;
 
-	while (pos != node2)
-	{
-		pos = minDistance(dist, visitat);
-		visitat[pos] = true;
-		for (size_t j = 0; j < m_numNodes; j++)
-		{
-			if (m_matAdj[pos][j] > 0)
-			{
-				if (dist[j] > (dist[pos] + m_matAdj[pos][j]) && !visitat[j])
-				{
-					dist[j] = (dist[pos] + m_matAdj[pos][j]);
-					anterior[j] = pos;
-				}
-			}
-		}
-	}
+    vector<bool> visitat(m_numNodes, false);
+    dist[node1] = 0.0;
+    anterior[node1] = node1;
+
+    while (true)
+    {
+        const size_t pos = minDistance(dist, visitat);
+        if (pos == numeric_limits<size_t>::max() || dist[pos] == DBL_MAX) return;
+        if (pos == node2) return;
+        visitat[pos] = true;
+
+        for (size_t j = 0; j < m_numNodes; j++)
+        {
+            if (m_matAdj[pos][j] > 0.0 && !visitat[j] && dist[j] > dist[pos] + m_matAdj[pos][j])
+            {
+                dist[j] = dist[pos] + m_matAdj[pos][j];
+                anterior[j] = pos;
+            }
+        }
+    }
 }

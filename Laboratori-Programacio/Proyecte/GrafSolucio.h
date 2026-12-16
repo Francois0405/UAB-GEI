@@ -37,6 +37,7 @@ public:
 
 	int inM_Nodes(const Coordinate& node);
 
+	// Leaves cami empty when either node is absent or no route exists.
 	void camiMesCurt(const Coordinate& node1, const Coordinate& node2, stack<Coordinate>& cami);
 	size_t minDistance(const vector<double>& dist, const vector<bool>& visitat) const;
 	void dijkstraModif(size_t node1, size_t node2, vector<double>& dist, vector<size_t>& anterior);

@@ -71,19 +71,20 @@ double Util::DistanciaHaversine(Coordinate px1, Coordinate px2) {
 
 // NEW PART 2
 Coordinate Util::calcularPuntCentral(std::vector<Coordinate>& punts) {
+    if (punts.empty()) return Coordinate{ 0.0, 0.0 };
     double x = 0.0f, y = 0.0f, z = 0.0f;
     for (Coordinate point : punts) {
         x += cos(Util::deg2Rad(point.lat)) * cos(Util::deg2Rad(point.lon));
         y += cos(Util::deg2Rad(point.lat)) * sin(Util::deg2Rad(point.lon));
-        z += sin(Util::deg2Rad(point.lon));
+        z += sin(Util::deg2Rad(point.lat));
     }
 
     x = x / punts.size();
     y = y / punts.size();
     z = z / punts.size();
 
-    double lat = rad2Deg(atan2(y, z));
-    double lon = rad2Deg(atan2(z, sqrt(x * x + y * y)));
+    double lat = rad2Deg(atan2(z, sqrt(x * x + y * y)));
+    double lon = rad2Deg(atan2(y, x));
        
     return Coordinate{ lat, lon };
 }

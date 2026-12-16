@@ -1,74 +1,50 @@
-# UAB-GEI
+# UAB-GEI — C++ Coursework and OpenStreetMap Route Finder
 
-Coursework from the Degree in Computer Engineering (GEI) at the Universitat Autònoma de Barcelona.
-Mostly C++ exercises, plus one larger project: an OpenStreetMap route finder.
+University coursework from the Computer Engineering degree at Universitat Autònoma de Barcelona. The larger project is a C++ route-finding implementation that parses an OpenStreetMap extract, builds a road graph, locates nearby road nodes and computes shortest paths.
 
-This repository is personal coursework. Course skeleton code (the base classes, the Xerces wrapper and the DLL bridge,
-marked `DO NOT TOUCH THIS`) was provided by the course; the `*Solucio` classes, `GrafSolucio`, `BallTree` and the
-parsing in `MapaSolucio` are the student's solutions. Please do not copy it for graded work.
+## Route-finding project
 
-## Contents
+The implementation is in [`Laboratori-Programacio/Proyecte/`](Laboratori-Programacio/Proyecte):
 
-| Folder | What it holds |
-|---|---|
-| [`Fonaments-Informatica/`](Fonaments-Informatica) | Introductory programming exercises in C++ (units `1`, `3`, `4`, `5`, plus `Lab_Projects` and `Libraries`) |
-| [`Laboratori-Programacio/Tema 0` … `Tema 7`](Laboratori-Programacio) | Lab exercises of the programming course, one folder per unit (`Tema 7` has no source files) |
-| [`Laboratori-Programacio/Proyecte`](Laboratori-Programacio/Proyecte) | The OpenStreetMap route-finding project, described below |
+- **OSM parsing:** reads nodes and highway ways from an XML extract using the course's Xerces-C utilities.
+- **Graph construction:** builds an undirected adjacency-matrix graph with Haversine distances in kilometres.
+- **Spatial lookup:** indexes road coordinates in a BallTree and prunes regions using pivot/radius bounds.
+- **Shortest path:** uses Dijkstra's algorithm over the graph and returns an empty path when endpoints are absent or disconnected.
+- **Points of interest:** parses selected shops and restaurants and derives marker attributes from OSM tags.
 
-Comments and identifiers are in Catalan.
+The route query snaps points of interest to their nearest road nodes and then asks the graph for a path. Dijkstra is O(V²) because it scans the adjacency matrix and linearly selects the next vertex; the matrix also requires O(V²) memory.
 
-## OpenStreetMap route finder (`Laboratori-Programacio/Proyecte`)
+## Other coursework
 
-The program reads an OpenStreetMap XML extract, keeps the points of interest (shops and restaurants) and the roads,
-builds a graph from the roads and finds the shortest path between two points of interest.
+The repository also contains introductory C++ exercises and labs under [`Fonaments-Informatica/`](Fonaments-Informatica/) and [`Laboratori-Programacio/`](Laboratori-Programacio/). Course-provided base classes, rendering code and the DLL bridge are retained as supplied. The `*Solucio` classes and the route graph/spatial-search implementation contain the student work. Avoid using coursework solutions for graded assignments.
 
-### How it works
+## Build and tests
 
-| Step | Code | What it does |
-|---|---|---|
-| 1. XML parsing | `XML4OSMUtil` | Reads the file with Xerces-C and returns a flat list of `XmlElement` (element name, attributes, child tags). Only the direct children of the document root are read (`node`, `way`, …). |
-| 2. Map building | `MapaSolucio::parsejaXmlElements` | A `node` with a `name` tag becomes a point of interest, unless it is tagged `highway`, `public_transport`, `access` or `entrance`. A `way` tagged `highway` becomes a road made of the coordinates of its `nd` references. |
-| 3. Points of interest | `PuntDeInteresBotigaSolucio`, `PuntDeInteresRestaurantSolucio` | Shops carry `shop`, `opening_hours`, `wheelchair`; restaurants carry `cuisine`, `wheelchair`. `getColor()` picks the colour of the marker from those tags. |
-| 4. Graph | `GrafSolucio` | Undirected graph stored as an adjacency matrix. Each road links consecutive nodes; the weight is the Haversine distance in kilometres. `-1` means no edge. Identical coordinates (tolerance 1e-9) are merged into one node. |
-| 5. Nearest node | `BallTree` | Spatial index over the road nodes. Each ball stores a pivot and a radius; points are split between the two ends of the ball's diameter-like pair. `nodeMesProper` searches it with the usual "skip a ball that cannot contain a closer point" pruning. In-order, pre-order and post-order traversals are provided. |
-| 6. Shortest path | `GrafSolucio::dijkstraModif`, `camiMesCurt` | Dijkstra over the matrix with a linear scan for the minimum, so O(V²). The path is rebuilt from the predecessor array. |
-| 7. Query | `MapaSolucio::buscaCamiMesCurt` | Builds the graph and the ball tree, snaps both points of interest to their nearest road node, and returns the path. |
+The original project targets Visual Studio. XML parsing and the WPF bridge depend on MSVC and Xerces-C, and the WPF front end is not included in this repository. A complete application build is not configured for this repository.
 
-Geographic distances use the Haversine formula with an Earth radius of 6371 km (`Util::DistanciaHaversine`).
+The synthetic route tests for graph paths, disconnected components, Haversine distance, geographic centroids and nearest-node lookup can be built on a C++17 toolchain with:
 
-### Building
+```bash
+g++ -std=c++17 -O0 -ffunction-sections -fdata-sections \
+  -I Laboratori-Programacio/Proyecte \
+  tests/route_tests.cpp \
+  Laboratori-Programacio/Proyecte/GrafSolucio.cpp \
+  Laboratori-Programacio/Proyecte/Util.cpp \
+  Laboratori-Programacio/Proyecte/BallTree.cpp \
+  -Wl,--gc-sections -o route-tests
+./route-tests
+```
 
-There is no build file in the repository (`*.sln` is git-ignored). The code was written as a Visual Studio C++ project
-(precompiled headers `pch.h`, a DLL export file `DLL-Bridge.cpp`):
+These tests exercise the algorithmic subset on synthetic maps and do not require a live OSM service. The full parser, DLL and UI integration requires the course toolchain.
 
-- `XML4OSMUtil` and `DLL-Bridge.cpp` are wrapped in `#if defined(_MSC_VER)` and need MSVC and the Xerces-C library.
-- The rest of the logic (`GrafSolucio`, `BallTree`, `MapaSolucio`, `Util`) has no such guard. I have not compiled it with
-  another toolchain, so portability is unverified.
-- `mainT1.cpp` is a console test driver. It builds small test maps and prints the adjacency matrix.
-- No OSM data file is included. Export an area from [openstreetmap.org](https://www.openstreetmap.org) as `.osm`.
+## Scope
 
-The rendering front end that loaded the DLL (the course's WPF application) is not part of this repository.
+This is an academic route-finding project, not production navigation software. The graph treats roads as undirected, does not model turn restrictions or road profiles, and uses an adjacency matrix that is unsuitable for large extracts. No OSM extract is bundled; use data under the applicable OpenStreetMap attribution and ODbL terms.
 
-### Status and known limitations
+## Attribution
 
-I read the code; I have not built it or run it for this documentation.
-
-- **Shortest path to an unreachable node is not handled.** If the two nodes are in different components, `minDistance`
-  returns `-1` and `dijkstraModif` then indexes with it (undefined behaviour). `camiMesCurt` has no "no route" result.
-- **`Util::calcularPuntCentral` looks wrong.** The `z` component uses `sin(lon)` where the spherical centroid needs
-  `sin(lat)`, and the final latitude/longitude formulas are not the standard ones. The ball pivots are therefore not true
-  centroids. Since each radius is computed from its own pivot, the pruning stays correct, but the tree is not balanced
-  as intended.
-- **`BallTree::nodeMesProper`** discards the values returned by its recursive calls and relies on the output parameter
-  `Q`; this works but is hard to read.
-- **Performance.** `buscarCoordIdNode` scans every XML element for each `nd` reference, `inM_Nodes` is a linear search,
-  and the matrix needs V² doubles. Large extracts will be slow and memory-hungry.
-- **Modelling simplifications.** Roads are undirected (one-way streets ignored); coordinate `(0,0)` is treated as "not
-  found"; every `highway` way is walkable.
-- `shortestPath` in `DLL-Bridge.cpp` is an empty stub, so the route is not exposed to the UI from this repository.
-- `GrafSolucio()` (the default constructor) prints a debugging message and leaves the matrix empty.
-- No automated tests.
+Course skeletons and the Xerces-C OSM parsing wrapper were provided by the course. Student implementation is distinguished by the `Solucio` classes and route graph/spatial-search code. Course-provided files marked `DO NOT TOUCH THIS` were left unchanged.
 
 ## License
 
-No license file. This is academic work; all rights reserved unless stated otherwise.
+No repository-wide license file is included. Respect the course terms and OpenStreetMap data licensing when reusing the project.

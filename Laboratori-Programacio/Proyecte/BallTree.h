@@ -82,5 +82,6 @@ private:
     Coordinate m_pivot;
     std::vector<Coordinate> m_coordenades;
 	bool compareCoordinates(const Coordinate& c1, const Coordinate& c2);
+	Coordinate nearest(Coordinate targetQuery, Coordinate& best, double& bestDistance, BallTree* ball) const;
 };
 

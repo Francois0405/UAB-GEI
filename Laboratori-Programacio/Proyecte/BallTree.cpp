@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "BallTree.h"
-#include <cmath> 
+#include <cmath>
+#include <limits>
 
 using namespace std;
 
@@ -179,47 +180,37 @@ void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
 }
 
 Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
-    // TODO: TASCA 3
-    // Retornarà la Coordinate node-camí, emmagatzemada a bola, més propera al targetQuery
-	if (ball == nullptr) 
-        return Coordinate{ 0.0, 0.0 };
+    if (ball == nullptr || ball->m_coordenades.empty()) return Coordinate{ 0.0, 0.0 };
+    Coordinate best{ 0.0, 0.0 };
+    double bestDistance = std::numeric_limits<double>::infinity();
+    nearest(targetQuery, best, bestDistance, ball);
+    Q = best;
+    return best;
+}
 
-	double distPdiCentre = Util::DistanciaHaversine(targetQuery, ball->getPivot());
-    double distPdiQ = Util::DistanciaHaversine(targetQuery, Q);
-    if (distPdiCentre - ball->getRadi() >= distPdiQ)
-    {
-        return Q; // No cal explorar aquesta bola
-	}
-    //caso hoja
-    if (ball->m_left == nullptr && ball->m_right == nullptr)
-    {
-        if (distPdiCentre < distPdiQ)
-        {
-            // No estamos seguro | ERROR | WARNING  
-            Q = ball->getPivot();
-        }
-    }
-    else
-    {
-        if (ball->m_left != nullptr && ball->m_right != nullptr)
-        {
-            double distEsq = Util::DistanciaHaversine(targetQuery, ball->m_left->m_pivot);
-            double distDreta = Util::DistanciaHaversine(targetQuery, ball->m_right->m_pivot);
+Coordinate BallTree::nearest(Coordinate targetQuery, Coordinate& best, double& bestDistance, BallTree* ball) const {
+    if (ball == nullptr || ball->m_coordenades.empty()) return best;
 
-            Coordinate esqProper;
-            Coordinate dretaProper;
-            if (distEsq < distDreta)
-            {
-                esqProper = nodeMesProper(targetQuery, Q, ball->m_left);
-                dretaProper = nodeMesProper(targetQuery, Q, ball->m_right);
-            }
-            else
-            {
-                dretaProper = nodeMesProper(targetQuery, Q, ball->m_right);
-                esqProper = nodeMesProper(targetQuery, Q, ball->m_left);
+    const double lowerBound = Util::DistanciaHaversine(targetQuery, ball->m_pivot) - ball->m_radi;
+    if (lowerBound >= bestDistance) return best;
+
+    if (ball->m_left == nullptr && ball->m_right == nullptr) {
+        for (const Coordinate& point : ball->m_coordenades) {
+            const double distance = Util::DistanciaHaversine(targetQuery, point);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = point;
             }
         }
-
+        return best;
     }
-    return Q;
+
+    BallTree* first = ball->m_left;
+    BallTree* second = ball->m_right;
+    if (first == nullptr || (second != nullptr &&
+        Util::DistanciaHaversine(targetQuery, second->m_pivot) < Util::DistanciaHaversine(targetQuery, first->m_pivot)))
+        std::swap(first, second);
+    nearest(targetQuery, best, bestDistance, first);
+    nearest(targetQuery, best, bestDistance, second);
+    return best;
 }
